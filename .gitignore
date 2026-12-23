@@ -1,0 +1,35 @@
+# ==============================
+# MERN PROJECT SECRETS
+# ==============================
+
+# Environment variables in all folders
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Google Cloud service account credentials
+serviceAccountKey.json
+**/serviceAccountKey.json
+**/*service-account*.json
+
+# API keys and credentials
+secrets/
+credentials/
+*.pem
+*.key
+
+# Dependency directories
+node_modules/
+
+# Build output
+dist
+
+# Database backups
+*.bson
+*.dump
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
