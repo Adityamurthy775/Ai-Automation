@@ -70,7 +70,7 @@ export const agentChart=async(req,res)=>{
     messages:[new HumanMessage(prompt.trim())]
   },
       {
-        configurable: { thread_id }
+        configurable: { thread_id },recursionLimit:5
     }
   )
   const lastMessage=result.messages[result.messages.length-1].content

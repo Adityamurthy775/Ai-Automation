@@ -6,6 +6,7 @@ import { MongoDBSaver } from "@langchain/langgraph-checkpoint-mongodb"
 import { MongoClient } from "mongodb"
 import { config } from "dotenv"
 import {getMcpTools} from '../mcp/langGraph-mcpAdpater.js'
+import { DynamicStructuredTool } from "@langchain/core/tools"
 config()
 
 const llm = new ChatCohere({
@@ -29,10 +30,38 @@ const approvalTools=new Set([
 ])
 const client = new MongoClient(process.env.MONGO_URI)
 const checkpointer = new MongoDBSaver({ client, dbName: "langgraph" })
+const findTool=(tool,names)=>{
+  return toolsCondition.find((tool)=>names?.includes(tool.name))
+}
 export const createAgentGraph=async(agent,userid)=>{
 const mcpTools=await getMcpTools()
   console.log(mcpTools.map((tool)=>tool.name))
-  const llmWithTools=llm.bindTools(mcpTools)
+
+const webSearchMcpTool=findTool(mcpTools,["web_search","automate_web_search"])
+
+const finalTools=[]
+
+if(webSearchMcpTool){
+  finalTools.push(new DynamicStructuredTool(
+    {
+      name:"web_search",
+      description:"search the web for current info news and documentation and unidentified questions",
+      schema:z.object({
+        query:z.string().describe("the search query")
+      }),
+      func:async({query})=>{
+        try {
+          const result=await webSearchMcpTool.invoke({query})
+          return result
+        } catch (error) {
+          console.error("Mcp server error")
+        }
+      }
+    }
+  ))
+}
+
+  const llmWithTools=llm.bindTools(finalTools)
 
   const currentDateTime = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
@@ -170,7 +199,7 @@ Never claim an action was completed unless the corresponding tool has confirmed 
 `
 
 const chatNode = async (state) => {
-  const recentMessages=state.messages.slice(-4)
+
   const response = await llmWithTools.invoke([
     new SystemMessage(systemPrompt),
     ...recentMessages
@@ -181,7 +210,7 @@ const chatNode = async (state) => {
   }
 }
 
-const toolNode = new ToolNode(mcpTools)
+const toolNode = new ToolNode(finalTools)
 
 const actionApprovalNode = () => {}
 
@@ -210,7 +239,6 @@ const workflow = new StateGraph(MessagesAnnotation)
   .addConditionalEdges("chatNode", routeAfterChat)
   .addEdge("tools", "chatNode")
   .addConditionalEdges("actionApprovalNode", routeAfterApproval)
-  .addEdge("chatNode", "__end__")
 
 const chartAgnetGraph = workflow.compile({ checkpointer })
 
